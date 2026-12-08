@@ -135,10 +135,16 @@
     rows.replaceChildren();
     document.getElementById("emptyState").hidden = visible.length !== 0;
     if (!visible.length) {
-      document.getElementById("emptyState").textContent = "";
-      showMessage(listMessage, 'Tidak ada berkas "' + searchInput.value.trim() + '". Periksa nomornya atau hapus filter status.', "error");
+      if (!query && !selectedStatus) {
+        document.getElementById("emptyState").textContent = "Belum ada berkas retensi. Tambahkan berkas melalui form atau muat data contoh fiktif.";
+        listMessage.hidden = true;
+      } else {
+        document.getElementById("emptyState").textContent = "";
+        showMessage(listMessage, 'Tidak ada berkas "' + searchInput.value.trim() + '". Periksa nomornya atau hapus filter status.', "error");
+      }
       return;
     }
+    document.getElementById("emptyState").textContent = "";
     listMessage.hidden = true;
 
     visible.forEach(record => {
