@@ -162,8 +162,9 @@
           record.status = newStatus;
           try {
             saveRecords();
-            showMessage(listMessage, "Berkas " + record.rmNumber + ": status " + originalStatus + " → " + newStatus + ".", "success");
+            const confirmation = "Berkas " + record.rmNumber + ": status " + originalStatus + " → " + newStatus + ".";
             editingRm = null; originalStatus = null; renderRecords();
+            showMessage(listMessage, confirmation, "success");
           } catch (error) { showMessage(listMessage, "Perubahan gagal disimpan di browser.", "error"); }
         });
         const cancel = document.createElement("button"); cancel.className = "secondary small"; cancel.textContent = "Batal";
@@ -212,7 +213,7 @@
       const index = records.findIndex(item => item.rmNumber === sample.rmNumber);
       if (index >= 0) records[index] = sample; else records.push(sample);
     });
-    try { saveRecords(); showMessage(listMessage, "Tiga data contoh fiktif berhasil dimuat.", "success"); renderRecords(); }
+    try { saveRecords(); renderRecords(); showMessage(listMessage, "Tiga data contoh fiktif berhasil dimuat.", "success"); }
     catch (error) { showMessage(listMessage, "Data contoh gagal disimpan di browser.", "error"); }
   });
 
