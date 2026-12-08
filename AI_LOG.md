@@ -106,3 +106,28 @@ Seluruh data untuk pengembangan dan pengujian harus fiktif. Tidak boleh memasukk
 
 ### Batasan versi
 Fitur penghapusan berkas tidak termasuk dalam ruang lingkup v0.3. Pengujian buddy review, pembukaan Pull Request, merge, dan pembuatan tag v0.3 dicatat setelah masing-masing kegiatan benar-benar dilakukan.
+
+
+---
+
+## Sesi 3 — Tindak lanjut review teman pada PR #3
+
+- **Tanggal:** 8 Desember 2026
+- **Versi:** v0.3
+- **Branch:** `v0.3-find-fix`
+- **Tujuan:** menindaklanjuti catatan review pada PR #3 tanpa mengubah ruang lingkup v0.3.
+
+### Perbaikan kode
+- Mengganti dropdown edit di dalam baris tabel dengan form edit terpisah.
+- Menampilkan No. RM terpilih dan status retensi saat ini pada form edit; hanya status yang dapat diubah.
+- Menambahkan pesan pembatalan sesuai teks instruksi dan mempertahankan pencarian serta filter.
+- Menggunakan salinan data saat menyimpan perubahan status. Data pada memori baru diperbarui setelah penyimpanan localStorage berhasil.
+- Jika penyimpanan status gagal, form edit tetap terbuka dan pesan `Perubahan belum tersimpan. Silakan coba lagi.` ditampilkan.
+- Memperbaiki pesan hasil pencarian dan filter agar tidak menghasilkan nomor RM kosong.
+- Menambahkan tombol **Hapus Filter Status** tanpa menghapus teks pencarian.
+- Menggunakan pesan daftar kosong persis: `Belum ada berkas RM yang tersimpan.`.
+- Menerapkan penyimpanan berbasis salinan pada penambahan data dan pemuatan data contoh agar kegagalan simpan tidak meninggalkan perubahan semu di memori.
+- Mempertahankan data contoh fiktif dan tidak menambahkan fitur penghapusan.
+
+### Status pengujian
+Kode dan dokumen pengujian telah diperbarui. Pengujian ulang langsung di browser belum dilakukan setelah perubahan review. Karena itu, seluruh tahap pada `docs/testing/PENGUJIAN_v0.3.md` tetap dicatat sebagai `NOT TESTED` sampai benar-benar dijalankan.
