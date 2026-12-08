@@ -23,20 +23,21 @@
     button.secondary { background: #e9eef6; color: #243044; }
     button.secondary:hover { background: #dce4ef; }
     button.small { padding: 7px 10px; font-size: 13px; }
+    button:focus-visible { outline: 3px solid #9bbcf5; outline-offset: 2px; }
     .toolbar { display: grid; grid-template-columns: 2fr 1fr; gap: 12px; margin-bottom: 16px; }
+    .toolbar-actions, .form-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: end; }
     .message { margin-top: 14px; padding: 11px 13px; border-radius: 7px; line-height: 1.5; }
     .error { background: #fff1f0; color: #a12820; border: 1px solid #f3c5c1; }
     .success { background: #edf8f0; color: #21653a; border: 1px solid #b9dfc3; }
-    .table-wrap { overflow-x: auto; }
+    .table-wrap { overflow-x: auto; margin-top: 14px; }
     table { width: 100%; border-collapse: collapse; min-width: 740px; }
     th, td { padding: 12px 10px; border-bottom: 1px solid #e5e9ef; text-align: left; vertical-align: middle; }
     th { background: #f7f9fc; font-size: 13px; }
     td { font-size: 14px; }
     tr.overdue { background: #fff3f1; }
     .overdue-label { display: inline-block; margin-top: 5px; color: #a12820; font-size: 12px; font-weight: 700; }
-    .actions { display: flex; gap: 6px; align-items: center; }
-    .actions select { min-width: 145px; }
     .empty { padding: 20px; text-align: center; color: #647084; }
+    .help { color: #647084; font-size: 13px; margin: 4px 0 14px; }
     [hidden] { display: none !important; }
     @media (max-width: 620px) { body { padding: 16px 10px; } .panel { padding: 18px 14px; } .grid, .toolbar { grid-template-columns: 1fr; } h1 { font-size: 21px; } }
   </style>
@@ -59,17 +60,44 @@
     <p class="note">Gunakan hanya data fiktif, bukan data pasien sungguhan. Data disimpan pada penyimpanan lokal browser di perangkat ini.</p>
   </section>
 
+  <section id="editPanel" class="panel" hidden>
+    <h2>Ubah Status Retensi</h2>
+    <p class="help">Periksa nomor berkas yang dipilih. Pada tahap ini hanya status retensi yang dapat diubah.</p>
+    <form id="editForm" novalidate>
+      <div class="field">
+        <label for="editRmNumber">No. RM</label>
+        <input id="editRmNumber" type="text" readonly>
+      </div>
+      <div class="field">
+        <label for="editStatus">Status Retensi</label>
+        <select id="editStatus" required>
+          <option>Menunggu</option>
+          <option>Siap Retensi</option>
+          <option>Selesai Retensi</option>
+        </select>
+      </div>
+      <div class="form-actions">
+        <button type="submit">Simpan Perubahan</button>
+        <button id="cancelEdit" class="secondary" type="button">Batal</button>
+      </div>
+      <div id="editMessage" class="message" role="status" aria-live="polite" hidden></div>
+    </form>
+  </section>
+
   <section class="panel">
     <h2>Daftar Berkas Retensi</h2>
     <div class="toolbar">
       <div><label for="searchInput">Cari No. RM</label><input id="searchInput" type="search" placeholder="Masukkan sebagian nomor RM"></div>
       <div><label for="filterStatus">Filter Status</label><select id="filterStatus"><option value="">Semua status</option><option>Menunggu</option><option>Siap Retensi</option><option>Selesai Retensi</option></select></div>
     </div>
-    <button id="sampleButton" class="secondary small" type="button">Muat 3 data contoh fiktif</button>
+    <div class="toolbar-actions">
+      <button id="clearFilter" class="secondary small" type="button">Hapus Filter Status</button>
+      <button id="sampleButton" class="secondary small" type="button">Muat 3 data contoh fiktif</button>
+    </div>
     <div id="listMessage" class="message" role="status" aria-live="polite" hidden></div>
-    <div class="table-wrap" style="margin-top:14px">
-      <table>
-        <thead><tr><th>No. RM</th><th>Tanggal Kunjungan Terakhir</th><th>Jatuh Tempo Retensi</th><th>Status Retensi</th><th>Ubah Status</th></tr></thead>
+    <div class="table-wrap">
+      <table id="recordTable">
+        <thead><tr><th>No. RM</th><th>Tanggal Kunjungan Terakhir</th><th>Jatuh Tempo Retensi</th><th>Status Retensi</th><th>Aksi</th></tr></thead>
         <tbody id="recordRows"></tbody>
       </table>
       <div id="emptyState" class="empty" hidden></div>
@@ -82,8 +110,15 @@
   const statuses = ["Menunggu", "Siap Retensi", "Selesai Retensi"];
   const form = document.getElementById("retentionForm");
   const formMessage = document.getElementById("formMessage");
+  const editPanel = document.getElementById("editPanel");
+  const editForm = document.getElementById("editForm");
+  const editRmNumber = document.getElementById("editRmNumber");
+  const editStatus = document.getElementById("editStatus");
+  const editMessage = document.getElementById("editMessage");
   const listMessage = document.getElementById("listMessage");
   const rows = document.getElementById("recordRows");
+  const emptyState = document.getElementById("emptyState");
+  const recordTable = document.getElementById("recordTable");
   const searchInput = document.getElementById("searchInput");
   const filterStatus = document.getElementById("filterStatus");
   let records = loadRecords();
@@ -93,7 +128,10 @@
   function loadRecords() {
     try {
       const current = localStorage.getItem(STORAGE_KEY);
-      if (current) return JSON.parse(current);
+      if (current !== null) {
+        const parsed = JSON.parse(current);
+        return Array.isArray(parsed) ? parsed : [];
+      }
       const legacy = localStorage.getItem(LEGACY_KEY);
       if (legacy) {
         const oldRecord = JSON.parse(legacy);
@@ -102,13 +140,13 @@
         return migrated;
       }
     } catch (error) {
-      showMessage(formMessage, "Data lokal tidak dapat dibaca. Periksa penyimpanan browser.", "error");
+      window.setTimeout(() => showMessage(formMessage, "Data lokal tidak dapat dibaca. Periksa penyimpanan browser.", "error"), 0);
     }
     return [];
   }
 
-  function saveRecords() {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(records));
+  function persistRecords(nextRecords) {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(nextRecords));
   }
 
   function formatDate(value) {
@@ -118,72 +156,110 @@
     return new Intl.DateTimeFormat("id-ID", { day: "numeric", month: "long", year: "numeric" }).format(date);
   }
 
+  function todayLocalISO() {
+    const now = new Date();
+    const year = now.getFullYear();
+    const month = String(now.getMonth() + 1).padStart(2, "0");
+    const day = String(now.getDate()).padStart(2, "0");
+    return year + "-" + month + "-" + day;
+  }
+
   function showMessage(element, text, type) {
     element.textContent = text;
     element.className = "message " + type;
     element.hidden = false;
   }
 
-  function renderRecords() {
+  function clearMessage(element) {
+    element.textContent = "";
+    element.hidden = true;
+  }
+
+  function getVisibleRecords() {
     const query = searchInput.value.trim().toLowerCase();
     const selectedStatus = filterStatus.value;
-    const visible = records
-      .filter(record => record.rmNumber.toLowerCase().includes(query))
+    return records
+      .filter(record => String(record.rmNumber || "").toLowerCase().includes(query))
       .filter(record => !selectedStatus || record.status === selectedStatus)
-      .sort((a, b) => a.dueDate.localeCompare(b.dueDate));
+      .slice()
+      .sort((a, b) => String(a.dueDate || "").localeCompare(String(b.dueDate || "")));
+  }
 
+  function renderRecords() {
+    const query = searchInput.value.trim();
+    const selectedStatus = filterStatus.value;
+    const visible = getVisibleRecords();
     rows.replaceChildren();
-    document.getElementById("emptyState").hidden = visible.length !== 0;
-    if (!visible.length) {
-      if (!query && !selectedStatus) {
-        document.getElementById("emptyState").textContent = "Belum ada berkas retensi. Tambahkan berkas melalui form atau muat data contoh fiktif.";
-        listMessage.hidden = true;
+
+    if (records.length === 0) {
+      recordTable.hidden = true;
+      emptyState.textContent = "Belum ada berkas RM yang tersimpan.";
+      emptyState.hidden = false;
+      clearMessage(listMessage);
+      return;
+    }
+
+    recordTable.hidden = false;
+    emptyState.hidden = true;
+    if (visible.length === 0) {
+      if (query) {
+        showMessage(listMessage, 'Tidak ada berkas "' + query + '". Periksa nomornya atau hapus filter status.', "error");
       } else {
-        document.getElementById("emptyState").textContent = "";
-        showMessage(listMessage, 'Tidak ada berkas "' + searchInput.value.trim() + '". Periksa nomornya atau hapus filter status.', "error");
+        showMessage(listMessage, "Tidak ada berkas dengan status " + selectedStatus + ". Hapus filter status untuk melihat semua berkas.", "error");
       }
       return;
     }
-    document.getElementById("emptyState").textContent = "";
-    listMessage.hidden = true;
+    clearMessage(listMessage);
 
     visible.forEach(record => {
       const tr = document.createElement("tr");
-      const overdue = record.dueDate < new Date().toISOString().slice(0, 10);
+      const overdue = record.dueDate && record.dueDate < todayLocalISO();
       if (overdue) tr.classList.add("overdue");
-      const rm = document.createElement("td"); rm.textContent = record.rmNumber;
-      const visit = document.createElement("td"); visit.textContent = formatDate(record.lastVisit);
-      const due = document.createElement("td"); due.textContent = formatDate(record.dueDate);
-      if (overdue) { const flag = document.createElement("div"); flag.className = "overdue-label"; flag.textContent = "Terlambat"; due.append(flag); }
-      const status = document.createElement("td"); status.textContent = record.status;
-      const action = document.createElement("td");
-      if (editingRm === record.rmNumber) {
-        const wrap = document.createElement("div"); wrap.className = "actions";
-        const select = document.createElement("select");
-        statuses.forEach(value => { const option = document.createElement("option"); option.value = value; option.textContent = value; select.append(option); });
-        select.value = record.status;
-        const save = document.createElement("button"); save.className = "small"; save.textContent = "Simpan";
-        save.addEventListener("click", () => {
-          const newStatus = select.value;
-          record.status = newStatus;
-          try {
-            saveRecords();
-            const confirmation = "Berkas " + record.rmNumber + ": status " + originalStatus + " → " + newStatus + ".";
-            editingRm = null; originalStatus = null; renderRecords();
-            showMessage(listMessage, confirmation, "success");
-          } catch (error) { showMessage(listMessage, "Perubahan gagal disimpan di browser.", "error"); }
-        });
-        const cancel = document.createElement("button"); cancel.className = "secondary small"; cancel.textContent = "Batal";
-        cancel.addEventListener("click", () => { editingRm = null; originalStatus = null; renderRecords(); });
-        wrap.append(select, save, cancel); action.append(wrap);
-      } else {
-        const edit = document.createElement("button"); edit.className = "small"; edit.textContent = "Ubah";
-        edit.addEventListener("click", () => { editingRm = record.rmNumber; originalStatus = record.status; renderRecords(); });
-        action.append(edit);
+
+      const rm = document.createElement("td");
+      rm.textContent = record.rmNumber;
+      const visit = document.createElement("td");
+      visit.textContent = formatDate(record.lastVisit);
+      const due = document.createElement("td");
+      due.textContent = formatDate(record.dueDate);
+      if (overdue) {
+        const flag = document.createElement("div");
+        flag.className = "overdue-label";
+        flag.textContent = "Terlambat";
+        due.append(flag);
       }
+      const status = document.createElement("td");
+      status.textContent = record.status;
+      const action = document.createElement("td");
+      const edit = document.createElement("button");
+      edit.className = "small";
+      edit.type = "button";
+      edit.textContent = "Ubah";
+      edit.addEventListener("click", () => openEditForm(record.rmNumber));
+      action.append(edit);
       tr.append(rm, visit, due, status, action);
       rows.append(tr);
     });
+  }
+
+  function openEditForm(rmNumber) {
+    const record = records.find(item => item.rmNumber === rmNumber);
+    if (!record) return;
+    editingRm = record.rmNumber;
+    originalStatus = record.status;
+    editRmNumber.value = record.rmNumber;
+    editStatus.value = record.status;
+    clearMessage(editMessage);
+    editPanel.hidden = false;
+    editPanel.scrollIntoView({ behavior: "smooth", block: "start" });
+    editStatus.focus();
+  }
+
+  function closeEditForm() {
+    editPanel.hidden = true;
+    editingRm = null;
+    originalStatus = null;
+    editForm.reset();
   }
 
   form.addEventListener("submit", event => {
@@ -195,19 +271,64 @@
       status: document.getElementById("status").value
     };
     if (!record.rmNumber || !record.lastVisit || !record.dueDate || !record.status) {
-      showMessage(formMessage, "Semua field wajib diisi.", "error"); return;
+      showMessage(formMessage, "Semua field wajib diisi.", "error");
+      return;
     }
-    const existing = records.findIndex(item => item.rmNumber.toLowerCase() === record.rmNumber.toLowerCase());
-    if (existing >= 0) records[existing] = record; else records.push(record);
+
+    const existingIndex = records.findIndex(item => item.rmNumber.toLowerCase() === record.rmNumber.toLowerCase());
+    const nextRecords = records.slice();
+    if (existingIndex >= 0) nextRecords[existingIndex] = record;
+    else nextRecords.push(record);
+
     try {
-      saveRecords();
+      persistRecords(nextRecords);
+      records = nextRecords;
       showMessage(formMessage, "Berkas " + record.rmNumber + " tersimpan. Jatuh tempo " + formatDate(record.dueDate) + ", status " + record.status + ".", "success");
-      form.reset(); renderRecords();
-    } catch (error) { showMessage(formMessage, "Data gagal disimpan di browser. Periksa pengaturan penyimpanan browser.", "error"); }
+      form.reset();
+      renderRecords();
+    } catch (error) {
+      showMessage(formMessage, "Data gagal disimpan di browser. Periksa pengaturan penyimpanan browser.", "error");
+    }
+  });
+
+  editForm.addEventListener("submit", event => {
+    event.preventDefault();
+    if (editingRm === null) return;
+    const newStatus = editStatus.value;
+    const nextRecords = records.map(record =>
+      record.rmNumber === editingRm ? { ...record, status: newStatus } : record
+    );
+
+    try {
+      persistRecords(nextRecords);
+      const rmNumber = editingRm;
+      const previousStatus = originalStatus;
+      records = nextRecords;
+      closeEditForm();
+      renderRecords();
+      const stillVisible = getVisibleRecords().some(record => record.rmNumber === rmNumber);
+      const confirmation = "Berkas " + rmNumber + ": status " + previousStatus + " → " + newStatus + ".";
+      showMessage(listMessage, stillVisible
+        ? confirmation
+        : confirmation + " Berkas tidak lagi tampil karena tidak sesuai dengan filter status yang dipilih.", "success");
+    } catch (error) {
+      showMessage(editMessage, "Perubahan belum tersimpan. Silakan coba lagi.", "error");
+    }
+  });
+
+  document.getElementById("cancelEdit").addEventListener("click", () => {
+    const unchangedStatus = originalStatus;
+    closeEditForm();
+    renderRecords();
+    showMessage(listMessage, "Perubahan status dibatalkan. Status berkas tetap " + unchangedStatus + ".", "success");
   });
 
   searchInput.addEventListener("input", renderRecords);
   filterStatus.addEventListener("change", renderRecords);
+  document.getElementById("clearFilter").addEventListener("click", () => {
+    filterStatus.value = "";
+    renderRecords();
+  });
 
   document.getElementById("sampleButton").addEventListener("click", () => {
     const samples = [
@@ -215,12 +336,20 @@
       { rmNumber: "RM-0002", lastVisit: "2021-06-15", dueDate: "2026-06-15", status: "Siap Retensi" },
       { rmNumber: "RM-0003", lastVisit: "2021-06-15", dueDate: "2027-06-15", status: "Menunggu" }
     ];
+    const nextRecords = records.slice();
     samples.forEach(sample => {
-      const index = records.findIndex(item => item.rmNumber === sample.rmNumber);
-      if (index >= 0) records[index] = sample; else records.push(sample);
+      const index = nextRecords.findIndex(item => item.rmNumber === sample.rmNumber);
+      if (index >= 0) nextRecords[index] = sample;
+      else nextRecords.push(sample);
     });
-    try { saveRecords(); renderRecords(); showMessage(listMessage, "Tiga data contoh fiktif berhasil dimuat.", "success"); }
-    catch (error) { showMessage(listMessage, "Data contoh gagal disimpan di browser.", "error"); }
+    try {
+      persistRecords(nextRecords);
+      records = nextRecords;
+      renderRecords();
+      showMessage(listMessage, "Tiga data contoh fiktif berhasil dimuat.", "success");
+    } catch (error) {
+      showMessage(listMessage, "Data contoh gagal disimpan di browser.", "error");
+    }
   });
 
   renderRecords();
