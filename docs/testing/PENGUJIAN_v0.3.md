@@ -4,22 +4,26 @@ Dokumen ini mencatat pemeriksaan aplikasi v0.3. Gunakan hanya data fiktif. Statu
 
 ## Data uji fiktif
 
+Data berikut disamakan dengan tombol **Muat 3 data contoh fiktif** pada aplikasi:
+
 | No. RM | Tanggal Kunjungan Terakhir | Tanggal Jatuh Tempo Retensi | Status Retensi |
 |---|---|---|---|
-| RM-0001 | 10-01-2024 | 10-01-2025 | Menunggu |
-| RM-0002 | 10-01-2024 | 10-02-2025 | Siap Retensi |
-| RM-0003 | 15-02-2024 | 10-03-2025 | Selesai Retensi |
+| RM-0001 | 10-01-2020 | 10-01-2025 | Menunggu |
+| RM-0002 | 15-06-2021 | 15-06-2026 | Siap Retensi |
+| RM-0003 | 15-06-2021 | 15-06-2027 | Menunggu |
+
+RM-0002 dan RM-0003 memiliki tanggal kunjungan terakhir yang sama. Penanda **Terlambat** dihitung secara dinamis berdasarkan tanggal perangkat saat aplikasi dibuka. Pada 8 Desember 2026, RM-0001 dan RM-0002 sudah melewati tanggal jatuh tempo, sedangkan RM-0003 belum.
 
 ## Tahap 1 — Daftar, pengurutan, dan overdue
 
 1. Buka aplikasi v0.3.
 2. Jika belum ada data, pilih **Muat 3 data contoh fiktif**.
 3. Pastikan ketiga data tampil dengan No. RM, tanggal kunjungan terakhir, tanggal jatuh tempo, dan status.
-4. Pastikan RM-0001 dan RM-0002 memiliki tanggal kunjungan terakhir yang sama.
-5. Pastikan urutan tanggal jatuh tempo dari yang paling awal.
-6. Pastikan tanggal jatuh tempo yang sudah lewat diberi penanda **Terlambat**.
+4. Pastikan RM-0002 dan RM-0003 memiliki tanggal kunjungan terakhir yang sama.
+5. Pastikan urutan tanggal jatuh tempo dari yang paling awal: RM-0001, RM-0002, lalu RM-0003.
+6. Cocokkan penanda **Terlambat** dengan tanggal jatuh tempo dan tanggal saat pengujian dilakukan.
 
-**Hasil yang diharapkan:** tiga record tampil, urutan benar, dan record overdue terlihat jelas.
+**Hasil yang diharapkan:** tiga record tampil, urutan benar, dan record yang tanggal jatuh temponya telah lewat diberi penanda.
 
 **Hasil aktual:** Belum diuji ulang setelah perbaikan review.
 
@@ -48,7 +52,7 @@ Dokumen ini mencatat pemeriksaan aplikasi v0.3. Gunakan hanya data fiktif. Statu
 1. Tampilkan seluruh record.
 2. Pilih tombol **Ubah** pada RM-0002.
 3. Pastikan form **Ubah Status Retensi** terbuka.
-4. Pastikan No. RM menampilkan RM-0002 dan status awalnya sesuai data.
+4. Pastikan No. RM menampilkan RM-0002 dan status awalnya **Siap Retensi**.
 5. Pastikan hanya pilihan status yang dapat diubah; No. RM tidak dapat diedit.
 
 **Hasil yang diharapkan:** form menunjukkan record yang benar dan hanya status yang dapat diubah.
@@ -107,7 +111,7 @@ Tahap ini bersifat pemeriksaan tambahan. Lakukan hanya jika dapat dilakukan deng
 
 ## Tahap 7 — Daftar kosong
 
-1. Buka aplikasi pada browser pengujian yang belum memiliki data v0.3 maupun data migrasi v0.2.
+1. Buka aplikasi pada browser pengujian yang tidak memiliki data v0.2 maupun v0.3. Gunakan profil browser terpisah atau lingkungan pengujian yang aman agar data utama tidak terhapus.
 2. Pastikan tabel tidak ditampilkan sebagai daftar berisi data.
 3. Pastikan pesan persis berikut tampil: `Belum ada berkas RM yang tersimpan.`
 
@@ -130,4 +134,3 @@ Tahap ini bersifat pemeriksaan tambahan. Lakukan hanya jika dapat dilakukan deng
 | 7 | Daftar kosong | NOT TESTED |
 
 **Catatan:** perbaikan kode sudah dilakukan, tetapi semua tahap di atas harus tetap NOT TESTED sampai diuji ulang langsung di browser. Jangan mengubah status menjadi PASS hanya berdasarkan pemeriksaan kode.
-
